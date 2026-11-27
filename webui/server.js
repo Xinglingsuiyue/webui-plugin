@@ -3804,6 +3804,7 @@ function buildApp(opts) {
         await installPlugin({
           link: req.body?.link,
           autoInstall: req.body?.autoInstall !== false,
+          token: req.body?.token,
         }),
       )
     }),
@@ -3906,7 +3907,7 @@ function buildApp(opts) {
   router.post(
     "/plugin-manager/single/repo",
     asyncRoute(async (req, res) => {
-      res.json(await listSinglePluginRepoFiles({ link: req.body?.link }))
+      res.json(await listSinglePluginRepoFiles({ link: req.body?.link, token: req.body?.token }))
     }),
   )
 
@@ -3917,6 +3918,7 @@ function buildApp(opts) {
         await cloneSinglePluginRepo({
           link: req.body?.link,
           files: req.body?.files,
+          token: req.body?.token,
         }),
       )
     }),
