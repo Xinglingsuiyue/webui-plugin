@@ -1056,6 +1056,8 @@ export function saveGroupConfig(body = {}) {
   const parentValues = valuesFromBlock(parentBlock, fields)
   const doc = docs.liveDoc
   let changed = 0
+  let disabledBotsTouched = false
+  let nextDisabledBots = []
 
   const rawKey = key === "default" ? "default" : findMapKey(doc.contents, key) ?? (/^\d+$/.test(key) ? Number(key) : key)
 
@@ -1068,6 +1070,10 @@ export function saveGroupConfig(body = {}) {
 
     if (key === "default") {
       doc.setIn([rawKey, ...field.path], value)
+      if (joinPath(field.path) === "disabledBots") {
+        disabledBotsTouched = true
+        nextDisabledBots = Array.isArray(value) ? value.map(String) : []
+      }
       changed++
       continue
     }
@@ -1088,8 +1094,38 @@ export function saveGroupConfig(body = {}) {
       const target = shipped === undefined ? builtin?.defaultValue : shipped
       if (target === undefined) doc.deleteIn([rawKey, ...field.path])
       else doc.setIn([rawKey, ...field.path], target)
+      if (joinPath(field.path) === "disabledBots") {
+        disabledBotsTouched = true
+        nextDisabledBots = Array.isArray(shipped) ? shipped.map(String) : []
+      }
     } else doc.deleteIn([rawKey, ...field.path])
     changed++
+  }
+
+  let syncedScopes = 0
+  if (key === "default" && disabledBotsTouched) {
+    const previousBlock = defaultGroupBlock(docs)
+    const previous = new Set(
+      (Array.isArray(previousBlock.disabledBots) ? previousBlock.disabledBots : [])
+        .map(id => String(id).trim())
+        .filter(Boolean),
+    )
+    const added = [...new Set(nextDisabledBots.map(id => String(id).trim()).filter(Boolean))].filter(
+      id => !previous.has(id),
+    )
+    if (added.length) {
+      for (const [scope, block] of Object.entries(docs.liveVals)) {
+        if (scope === "default" || /^\d+:default$/.test(scope)) continue
+        if (!isPlainObject(block) || !Array.isArray(block.disabledBots)) continue
+        const current = block.disabledBots.map(id => String(id).trim()).filter(Boolean)
+        const currentSet = new Set(current)
+        const missing = added.filter(id => !currentSet.has(id))
+        if (!missing.length) continue
+        const scopeKey = findMapKey(doc.contents, scope) ?? (/^\d+$/.test(scope) ? Number(scope) : scope)
+        doc.setIn([scopeKey, "disabledBots"], [...current, ...missing])
+        syncedScopes++
+      }
+    }
   }
 
   if (key !== "default") {
@@ -1104,9 +1140,10 @@ export function saveGroupConfig(body = {}) {
   return {
     changed,
     scopeLabel: info.label,
+    syncedScopes,
     message:
       key === "default"
-        ? "全局默认群聊配置已保存"
+        ? `全局默认群聊配置已保存${syncedScopes ? `，新增账号已同步到 ${syncedScopes} 个群设置` : ""}`
         : `已保存「${info.label}」的群聊覆盖设置`,
     note: "群聊配置会在下一条消息处理时生效。",
   }

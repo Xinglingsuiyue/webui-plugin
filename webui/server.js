@@ -5078,6 +5078,7 @@ function buildApp(opts) {
         store,
         dryRun,
         maxBuckets,
+        max: aiAdmin.memoryConfig.maxMemories,
       })
       const done = result.results.filter(item => item.ok).length
       const skipped = result.results.filter(item => !item.ok)
