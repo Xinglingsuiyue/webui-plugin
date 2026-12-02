@@ -842,6 +842,7 @@ function buildGroupFields(docs, features, bots = []) {
     }
 
     const botList = BOT_LIST_FIELDS.has(name)
+    const featureList = FEATURE_LIST_FIELDS.has(name)
     fields.push({
       path: entry.path,
       key: joinPath(entry.path),
@@ -851,9 +852,18 @@ function buildGroupFields(docs, features, bots = []) {
       editor,
       itemType: type === "array" ? arrayItemType(entry.defaultValue) : undefined,
       options,
-
-      candidates: FEATURE_LIST_FIELDS.has(name) ? features || [] : botList ? botCandidates : undefined,
-      valueLabels: botList && Object.keys(botLabels).length ? botLabels : undefined,
+      candidates: featureList ? features || [] : botList ? botCandidates : undefined,
+      valueLabels: botList
+        ? Object.keys(botLabels).length
+          ? botLabels
+          : undefined
+        : featureList
+          ? Object.fromEntries(
+              (features || [])
+                .filter(item => item?.name)
+                .map(item => [String(item.name), String(item.label || item.name)]),
+            )
+          : undefined,
       botList,
       defaultValue: entry.defaultValue,
     })

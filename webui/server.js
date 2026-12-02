@@ -702,6 +702,8 @@ async function collectGroupsWithOfficialInfo() {
   return enrichOfficialGroupInfo(collectGroups())
 }
 
+const CONSOLE_FEATURE = /^builtin\//i
+
 function collectFeatures() {
   const map = new Map()
   for (const entry of PluginsLoader.priority || []) {
@@ -716,8 +718,17 @@ function collectFeatures() {
     map.set(name, { name, namespaces: namespace ? [namespace] : [] })
   }
   return [...map.values()]
-    .map(item => ({ name: item.name, namespace: item.namespaces[0] || "" }))
-    .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
+    .map(item => {
+      const namespace = item.namespaces[0] || ""
+      const shipped = item.namespaces.some(ns => CONSOLE_FEATURE.test(ns))
+      return {
+        name: item.name,
+        label: shipped && !/^WEBUI/i.test(item.name) ? `WEBUI${item.name}` : item.name,
+        namespace,
+        shipped,
+      }
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, "zh-CN"))
 }
 
 function collectFriends() {
