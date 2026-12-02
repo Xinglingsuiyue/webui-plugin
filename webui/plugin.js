@@ -74,7 +74,7 @@ export class WebPanelLogin extends plugin {
   constructor() {
     const rule = buildRule([...loginWords(), ...configuredWords(cfg.webui?.loginCommands)])
     super({
-      name: "管理面板登录",
+      name: "WEBUI登录",
       dsc: "获取 WebUI 管理面板地址与临时登录码",
       event: "message",
       priority: 100,
@@ -169,7 +169,7 @@ async function restartBot(e) {
 export class WebPanelUpdate extends plugin {
   constructor() {
     super({
-      name: "WebUI 插件更新",
+      name: "WEBUI更新",
       dsc: "#webui更新 从仓库拉取 webui-plugin 的最新文件",
       event: "message",
       priority: 100,

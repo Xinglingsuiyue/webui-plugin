@@ -131,7 +131,7 @@ export async function renderHelpPanel({ keyword = "", isMaster = true } = {}) {
 export class HelpPanel extends plugin {
   constructor() {
     super({
-      name: "帮助面板",
+      name: "WEBUI帮助面板",
       dsc: "可自定义内容与皮肤的帮助面板",
       event: "message",
       priority: 45,

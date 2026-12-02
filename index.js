@@ -79,7 +79,7 @@ async function afterLoad() {
 class WebUICore extends plugin {
   constructor() {
     super({
-      name: "WebUI 控制台",
+      name: "WEBUI控制台",
       dsc: "WebUI 管理面板与 AI 对话扩展的引导模块",
       event: "message",
       priority: 900,

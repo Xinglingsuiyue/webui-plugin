@@ -85,7 +85,7 @@ function renderFallbackList(data) {
 export class AiPersona extends plugin {
   constructor() {
     super({
-      name: "AI人格设置",
+      name: "WEBUI人格设置",
       dsc: "按群/私聊切换人格，查看人格设置图片；主人格保持不变",
       event: "message",
       priority: 60,

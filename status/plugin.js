@@ -6,7 +6,7 @@ import { renderStatusImage } from "./index.js"
 export class StatusPanel extends plugin {
   constructor() {
     super({
-      name: "状态图",
+      name: "WEBUI状态图",
       dsc: "#状态 渲染成图片",
       event: "message",
       priority: 100,

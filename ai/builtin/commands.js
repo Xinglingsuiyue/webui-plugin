@@ -154,7 +154,7 @@ async function maybeReactToAffinityChange(e, targetName, direction) {
 export class AiSessionCommands extends plugin {
   constructor() {
     super({
-      name: "AI会话管理",
+      name: "WEBUI会话管理",
       dsc: "结束对话、查看对话状态、管理个人记忆、总结群聊",
       event: "message",
       priority: 40,
