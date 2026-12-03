@@ -156,6 +156,7 @@ export default class AISessionStore {
         ...(message.presetId ? { presetId: message.presetId, presetName: message.presetName || "" } : {}),
 
         ...(message.internal ? { internal: true } : {}),
+        ...(message.undelivered ? { undelivered: String(message.undelivered) } : {}),
       })),
       compressed: context.isCompressed,
       compressedSummary: trimText(context._compressedSummary, 20000),
