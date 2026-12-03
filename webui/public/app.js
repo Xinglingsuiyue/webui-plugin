@@ -12136,6 +12136,9 @@
             "freeJudgeMaxTokens", "freeJudgeTimeout", "freeUserCooldown",
             "freeMaxPerMinute", "freeMinLength", "freeIgnorePrefixes", "mergeWindowMs",
           ],
+          helpTips: {
+            autoQuoteGap: "0 关闭",
+          },
         },
         {
           title: "请求",
