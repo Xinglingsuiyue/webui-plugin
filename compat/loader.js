@@ -59,6 +59,7 @@ async function deal(loader, e) {
   }
   if (!loader.checkLimit(e, groupCfg)) return
   loader.dealEvent(e, groupCfg)
+  AIManager.recordGroupMessage(e)
   if (e.only_reply_at) loader.setLimit(e, groupCfg)
   loader.reply(e)
 

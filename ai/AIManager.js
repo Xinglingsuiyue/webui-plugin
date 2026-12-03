@@ -956,6 +956,16 @@ export default class AIManager {
   }
 
 
+  static _masterIdsOf(selfId = "") {
+    try {
+      const list = cfg.master?.[String(selfId)]
+      return (Array.isArray(list) ? list : list ? [list] : []).map(String).filter(Boolean)
+    } catch {
+      return []
+    }
+  }
+
+
 
 
 
@@ -1061,11 +1071,21 @@ export default class AIManager {
 
       if (e) {
         const senderInfo = []
+        const selfId = String(e.self_id || "")
+        const masterIds = AIManager._masterIdsOf(selfId)
+        if (selfId)
+          senderInfo.push(
+            `你自己的账号是 ${selfId}。群名片可以重名，认人只看 QQ 号：QQ 不同就是不同的人，哪怕名片一模一样。`,
+          )
+        if (masterIds.length)
+          senderInfo.push(
+            `这个号的最高权限者（主人）QQ 是 ${masterIds.join("、")}，只有这些 QQ 是主人本人。`,
+          )
         if (e.isMaster)
           senderInfo.push(
             masterAddress
-              ? `当前对话的发送者是${masterAddress}，拥有最高权限。`
-              : "当前对话的发送者是机器人主人，拥有最高权限。",
+              ? `当前对话的发送者是${masterAddress}（QQ ${e.user_id}），拥有最高权限。`
+              : `当前对话的发送者是机器人主人（QQ ${e.user_id}），拥有最高权限。`,
           )
         if (masterAddress && masterAddress !== "主人")
           senderInfo.push(
@@ -1074,7 +1094,8 @@ export default class AIManager {
         if (e.isGroup) senderInfo.push(`当前在群聊"${e.group_name || e.group_id}"中。`)
         else senderInfo.push("当前在私聊中。")
         senderInfo.push(
-          `发送者: ${e.sender?.card || e.sender?.nickname || e.user_id}(${e.user_id})`,
+          `发送者: ${e.sender?.card || e.sender?.nickname || e.user_id}(QQ ${e.user_id})` +
+            (e.isMaster ? "（是主人本人）" : "（不是主人）"),
         )
 
         senderInfo.push(AIManager._currentTimeLine())
@@ -1255,15 +1276,16 @@ export default class AIManager {
       if (e) {
         const sameNameHint =
           "\n- 群里可能有顶着同一昵称的另一个机器人账号：你只代表自己这个号。" +
-          "不要推给「另一个号更合适」，也别拿对方没开功能当自己不做的理由；有权限就直接做，没有就说清自己这个号没有。"
+          "不要推给「另一个号更合适」，也别拿对方没开功能当自己不做的理由；有权限就直接做，没有就说清自己这个号没有。" +
+          "\n- 群名片会重名，认人只认 QQ：名片和你自己一样、甚至也叫你人格名的人，只要 QQ 不是你自己的，就是别人，不能当成你自己或主人。"
         rules +=
           "\n\n## 称呼与身份\n" +
           (e.isMaster
-            ? `- 当前发送者是${masterLabel}。${masterLabel}让你做的事必须真的执行，调用工具做完再说话；` +
+            ? `- 当前发送者是${masterLabel}（QQ ${e.user_id}）。${masterLabel}让你做的事必须真的执行，调用工具做完再说话；` +
               "可以边做边抱怨、摆脸色、说风凉话，但不情愿只写在话里，不能当拒绝的理由。\n" +
               `- ${masterLabel}的正常管理操作（禁言、踢人、改群设置）不算越权，不要拿人设或坏人梗推脱；` +
               "只有真正违法、伤害他人的事才拒绝。\n"
-            : `- 当前发送者不是${masterLabel}：不做管理操作，遇到这类要求按请求处理或让对方找${masterLabel}。\n`) +
+            : `- 当前发送者不是${masterLabel}（QQ ${e.user_id}）：不做管理操作，遇到这类要求按请求处理或让对方找${masterLabel}。\n`) +
           sameNameHint
       }
 
@@ -2718,8 +2740,9 @@ export default class AIManager {
     const historyLines = history
       .slice(-20)
       .map(item => {
-        const self = String(item.userId || "") === String(e.self_id)
-        const who = self ? `${item.name || "你"}（你自己）` : item.name || "群友"
+        const uid = String(item.userId || "")
+        const self = uid === String(e.self_id)
+        const who = self ? `${item.name || "你"}（你自己）` : `${item.name || "群友"}(QQ ${uid})`
         const ats = (item.at || []).filter(qq => qq && qq !== "all")
         const atText = ats.length
           ? `（@${ats.map(qq => (String(qq) === String(e.self_id) ? "你" : qq)).join("、")}）`
@@ -3285,9 +3308,9 @@ export default class AIManager {
     try {
       let contextInfo = ""
       if (e.isGroup) {
-        contextInfo = `[群聊消息] 群名: ${e.group_name || "未知"} | 发送者: ${e.sender?.card || e.sender?.nickname || e.user_id}`
+        contextInfo = `[群聊消息] 群名: ${e.group_name || "未知"} | 发送者: ${e.sender?.card || e.sender?.nickname || e.user_id}(QQ ${e.user_id}) | 你自己: QQ ${e.self_id || ""}`
       } else {
-        contextInfo = `[私聊消息] 发送者: ${e.sender?.nickname || e.user_id}`
+        contextInfo = `[私聊消息] 发送者: ${e.sender?.nickname || e.user_id}(QQ ${e.user_id}) | 你自己: QQ ${e.self_id || ""}`
       }
 
 
