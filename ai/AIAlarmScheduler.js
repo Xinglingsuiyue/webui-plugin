@@ -1,3 +1,5 @@
+import aiClock from "./AIClock.js"
+
 const DEFAULT_INTERVAL_SECONDS = 15
 const MAX_FIRES_PER_TICK = 3
 
@@ -49,7 +51,7 @@ export default class AIAlarmScheduler {
     }
   }
 
-  async tick(now = Date.now()) {
+  async tick(now = aiClock.now()) {
     if (!this.store || this.running) return []
     if (!this.isAiEnabled()) return []
     if (Number(this.getMaxAlarms()) <= 0) return []

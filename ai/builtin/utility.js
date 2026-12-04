@@ -2,6 +2,7 @@ import crypto from "node:crypto"
 import os from "node:os"
 import AIToolRegistry from "../AIToolRegistry.js"
 import { synthesize } from "../AIVoice.js"
+import { aiClock } from "../AIClock.js"
 import { collectEventImages, loadImageBuffer, mimeOfBuffer } from "./sticker.js"
 
 const FETCH_TIMEOUT = 15000
@@ -173,18 +174,19 @@ function timeTool(args) {
   const zone = String(args.timezone || "Asia/Shanghai").trim()
   let date
   try {
-    date = new Date(new Date().toLocaleString("en-US", { timeZone: zone }))
+    date = new Date(new Date(aiClock.now()).toLocaleString("en-US", { timeZone: zone }))
   } catch {
     return { success: false, error: `时区无效：${zone}` }
   }
   if (Number.isNaN(date.getTime())) return { success: false, error: `时区无效：${zone}` }
   const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"]
   const pad = n => String(n).padStart(2, "0")
+  const source = aiClock.synced ? `，已按 ${aiClock.source} 校准` : ""
   return {
     success: true,
     result:
       `当前时间（${zone}）：${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-      `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${weekdays[date.getDay()]}`,
+      `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${weekdays[date.getDay()]}${source}`,
   }
 }
 
