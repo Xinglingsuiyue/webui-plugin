@@ -37,6 +37,9 @@ body { padding: 0 !important; }
   window.addEventListener("load", reportSize)
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(reportSize)
   setTimeout(reportSize, 60)
+  setTimeout(reportSize, 300)
+  setTimeout(reportSize, 900)
+  setTimeout(reportSize, 1600)
   document.addEventListener("click", function (event) {
     var group = event.target.closest(".group[data-group-index]")
     if (!group) return
