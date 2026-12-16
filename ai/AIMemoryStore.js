@@ -484,10 +484,12 @@ export default class AIMemoryStore {
 
   load() {
     let needsPersist = false
+    let relationSynced = true
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true })
       if (fs.existsSync(this.file)) {
         const parsed = JSON.parse(fs.readFileSync(this.file, "utf8"))
+        relationSynced = parsed?.relationSynced === true
         const list = Array.isArray(parsed) ? parsed : parsed?.entries
         const storeVersion = Number(parsed?.version) || 0
         const affinityScale = Number(parsed?.affinityScale) || 1
@@ -540,6 +542,20 @@ export default class AIMemoryStore {
       needsPersist = false
     }
     this.loaded = true
+    this.relationSynced = relationSynced
+    if (!relationSynced) {
+      let applied = 0
+      for (const entry of this.entries) {
+        if (entry.kind === "episode") continue
+        if (entry.relationship.trust === null && entry.relationship.affinity === null) continue
+        const scope = this._entryRelationScope(entry)
+        if (!scope) continue
+        this._applyRelation(entry, scope, { countInteraction: false })
+        applied++
+      }
+      this.relationSynced = true
+      if (applied) needsPersist = true
+    }
     if (needsPersist) this.flush()
     return this
   }
@@ -563,7 +579,7 @@ export default class AIMemoryStore {
       const temp = `${this.file}.tmp`
       fs.writeFileSync(
         temp,
-        JSON.stringify({ version: STORE_VERSION, affinityScale: AFFINITY_SCALE, entries: this.entries, relations: this.relations }, null, 2),
+        JSON.stringify({ version: STORE_VERSION, affinityScale: AFFINITY_SCALE, relationSynced: this.relationSynced === true, entries: this.entries, relations: this.relations }, null, 2),
         "utf8",
       )
       fs.renameSync(temp, this.file)
@@ -737,7 +753,7 @@ export default class AIMemoryStore {
       duplicate.revision++
 
       const hasDelta = duplicate.relationship?.trust != null || duplicate.relationship?.affinity != null
-      if (kind === "episode" && !hadDelta && hasDelta) this._applyRelation(duplicate, relationScope)
+      if (!hadDelta && hasDelta) this._applyRelation(duplicate, relationScope, { countInteraction: kind === "episode" })
       this._recomputeDepths()
       this.save()
       return { success: true, action: "merged", entry: duplicate }
@@ -765,7 +781,9 @@ export default class AIMemoryStore {
     )
     this._applyLinks(entry, input.links)
     this.entries.push(entry)
+    const hasDelta = entry.relationship.trust !== null || entry.relationship.affinity !== null
     if (kind === "episode") this._applyRelation(entry, relationScope)
+    else if (hasDelta) this._applyRelation(entry, relationScope, { countInteraction: false })
 
     const max =
       options.max === undefined || options.max === null || options.max === ""
@@ -826,22 +844,51 @@ export default class AIMemoryStore {
     return normalizeRelation(this.relations[scope] || baseRelationFor(scope))
   }
 
-  _applyRelation(entry, relationScope) {
+  _entryRelationScope(entry) {
+    const originChat = String(entry?.originChat || "")
+    if (originChat.startsWith("group:")) {
+      const scope = memberRelationScope(originChat.slice(6), entry.originUserId)
+      if (scope) return scope
+    }
+    const groupId = entry?.originGroupId || ""
+    if (groupId && entry?.originUserId) {
+      const scope = memberRelationScope(groupId, entry.originUserId)
+      if (scope) return scope
+    }
+    return defaultRelationScope(entry?.scope, entry?.originUserId)
+  }
+
+  _applyRelation(entry, relationScope, { countInteraction = true } = {}) {
     const scope =
       normalizeRelationScope(relationScope) || defaultRelationScope(entry.scope, entry.originUserId)
     if (!scope) return
     const relation = this._relation(scope)
-    relation.interactions += 1
+    if (countInteraction) relation.interactions += 1
     const trust = normalizeRelationshipDelta(entry.relationship?.trust)
     const affinity = normalizeRelationshipDelta(entry.relationship?.affinity)
     if (trust !== null) relation.trust = round2(Math.min(100, Math.max(0, relation.trust + trust)))
     if (affinity !== null)
       relation.affinity = round2(Math.min(100, Math.max(-100, relation.affinity + affinity)))
-    if (entry.mood) relation.lastMood = entry.mood
-    if (entry.energy) relation.lastEnergy = entry.energy
+    if (countInteraction && entry.mood) relation.lastMood = entry.mood
+    if (countInteraction && entry.energy) relation.lastEnergy = entry.energy
     if (entry.relationship?.note) relation.note = entry.relationship.note
     relation.updatedAt = new Date().toISOString()
     this.relations[scope] = relation
+  }
+
+  adjustRelationDelta(scope, { trust = null, affinity = null, note = "" } = {}) {
+    const normalized = normalizeRelationScope(scope)
+    if (!normalized) return
+    const deltaTrust = normalizeRelationshipDelta(trust) || 0
+    const deltaAffinity = normalizeRelationshipDelta(affinity) || 0
+    if (!deltaTrust && !deltaAffinity) return
+    const relation = this._relation(normalized)
+    if (deltaTrust) relation.trust = round2(Math.min(100, Math.max(0, relation.trust + deltaTrust)))
+    if (deltaAffinity)
+      relation.affinity = round2(Math.min(100, Math.max(-100, relation.affinity + deltaAffinity)))
+    if (note) relation.note = note
+    relation.updatedAt = new Date().toISOString()
+    this.relations[normalized] = relation
   }
 
   relationsFor({ groupId, userId } = {}) {
@@ -1059,12 +1106,23 @@ export default class AIMemoryStore {
     }
     if (updates.relationship !== undefined) {
       const raw = updates.relationship && typeof updates.relationship === "object" ? updates.relationship : {}
+      const oldTrust = normalizeRelationshipDelta(entry.relationship.trust) || 0
+      const oldAffinity = normalizeRelationshipDelta(entry.relationship.affinity) || 0
       const merged = {
         trust: Object.prototype.hasOwnProperty.call(raw, "trust") ? raw.trust : entry.relationship.trust,
         affinity: Object.prototype.hasOwnProperty.call(raw, "affinity") ? raw.affinity : entry.relationship.affinity,
         note: Object.prototype.hasOwnProperty.call(raw, "note") ? raw.note : entry.relationship.note,
       }
       entry.relationship = normalizeRelationship(merged)
+      const trustDiff = round2((entry.relationship.trust || 0) - oldTrust)
+      const affinityDiff = round2((entry.relationship.affinity || 0) - oldAffinity)
+      if (trustDiff || affinityDiff) {
+        this.adjustRelationDelta(this._entryRelationScope(entry), {
+          trust: trustDiff,
+          affinity: affinityDiff,
+          note: entry.relationship.note,
+        })
+      }
     }
     if (updates.tags !== undefined) entry.tags = normalizeTags(updates.tags)
     if (updates.emotion !== undefined) entry.emotion = normalizeEmotion(updates.emotion)
