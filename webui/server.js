@@ -1799,7 +1799,11 @@ async function fetchOneBotHistory(client, kind, targetId, botId, count, cursor =
         : { user_id: numeric, count, reverse_order: true, message_id: cursor },
     )
   } else if (cursor !== null) {
-    attempts.push({ ...base, message_id: cursor })
+    attempts.push(
+      chatClientIsLLOneBot(client)
+        ? { ...base, message_seq: cursor }
+        : { ...base, message_id: cursor },
+    )
   }
   attempts.push(base)
   if (kind === "friend") attempts.push({ ...base, message_seq: -count })
@@ -1833,6 +1837,8 @@ async function fetchChatHistory(kind, botId, targetId, target, client, count, cu
       const messages = await fetchOneBotHistory(client, kind, targetId, botId, count, cursor)
       if (messages) return { supported: true, messages, error }
     } catch (err) {
+      if (kind === "friend" && Number(err?.error?.retcode) === 1404)
+        return { supported: false, messages: [], error: err }
       return { supported: true, messages: [], error: err }
     }
   }
@@ -2030,6 +2036,13 @@ function chatHistoryCursorOf(item, kind, client) {
 function chatClientIsSnowLuma(client) {
   const version = client?.version || {}
   return /snowluma/i.test(String(version.app_name || version.app_full_name || version.version || ""))
+}
+
+function chatClientIsLLOneBot(client) {
+  const version = client?.version || {}
+  return /llonebot/i.test(
+    String(version.app_name || version.app_full_name || version.version || ""),
+  )
 }
 
 const chatAtNameCache = new Map()

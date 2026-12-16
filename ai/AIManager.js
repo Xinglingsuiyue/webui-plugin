@@ -4090,6 +4090,9 @@ export default class AIManager {
     }
     const startedAt = Date.now()
 
+    let activeClient = client
+    let activeOptions = requestOptions
+
     const addUsage = usage => {
       if (!usage) return
       usageTotals.prompt_tokens += Number(usage.prompt_tokens) || 0
@@ -4137,9 +4140,6 @@ export default class AIManager {
       let forcedSearch = false
       let forcedSave = false
       let resumed = false
-
-      let activeClient = client
-      let activeOptions = requestOptions
       for (let round = 0; round < maxToolRounds; round++) {
         if (taskMode && round > 0) {
           if (Date.now() - startedAt > AIManager.TASK_MAX_MS) {
@@ -4383,8 +4383,9 @@ export default class AIManager {
           AIManager._recordTool({
             conversationId,
             e,
-            client,
+            client: activeClient,
             preset,
+            model: activeOptions.model,
             toolName,
             args: tc.arguments,
             result: execResult,
@@ -4443,9 +4444,9 @@ export default class AIManager {
       AIManager._recordChat({
         conversationId,
         e,
-        client,
+        client: activeClient,
         preset,
-        model: primaryOptions.model,
+        model: activeOptions.model,
         usage: usageTotals,
         latencyMs: Date.now() - startedAt,
         toolCalls: toolCallCount,
@@ -4743,7 +4744,7 @@ export default class AIManager {
   }
 
 
-  static _recordTool({ conversationId, e, client, preset, toolName, args, result, durationMs }) {
+  static _recordTool({ conversationId, e, client, preset, model = "", toolName, args, result, durationMs }) {
     try {
       const resolved = preset ?? AIManager._resolvePreset(e)
       const tool = AIToolRegistry.tools.get(toolName)
@@ -4763,7 +4764,7 @@ export default class AIManager {
         channelName: client?.channelName,
         presetId: resolved?.id,
         presetName: resolved?.name,
-        model: client?.model,
+        model: model || client?.model,
         toolName,
         plugin: tool?.pluginName || "",
         args: argsText,
