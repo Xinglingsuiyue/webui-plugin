@@ -8,6 +8,8 @@ import puppeteer from "../../../../lib/puppeteer/puppeteer.js"
 import { fileURLToPath } from "node:url"
 
 const AFFINITY_TPL = fileURLToPath(new URL("./resources/affinity.html", import.meta.url))
+
+const AFFINITY_FONT_BASE = new URL("./resources/fonts/", import.meta.url).href
 const AFFINITY_REACT_CHANCE = 0.3
 const SET_AFFINITY_RE = /^\s*#?设置好感度(?:\s+([\s\S]+))?$/
 
@@ -398,7 +400,7 @@ export class AiSessionCommands extends plugin {
       0,
     )
     const subtitleScale = Math.min(1, ((cardWidth - 60) * 0.98) / Math.max(1, subtitleWidth)).toFixed(3)
-    const data = { groupName, groupId, total: rows.length, bands, cardWidth, subtitleScale }
+    const data = { groupName, groupId, total: rows.length, bands, cardWidth, subtitleScale, affinityFonts: AFFINITY_FONT_BASE }
     try {
       const img = await puppeteer.screenshot("ai-affinity/board", {
         tplFile: AFFINITY_TPL,
